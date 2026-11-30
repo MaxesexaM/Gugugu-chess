@@ -15,14 +15,28 @@ let lastMove = null;
 let moveCount = 0;
 let reviewPly = null;
 let resultShown = false;
+let language = 'zh-CN';
+const t = (message, values) => translate(language, message, values);
+const sideName = color => t(names[color]);
+const errors = { error: [], homeError: [] };
+
+function setError(id, ...messages) {
+  errors[id] = messages;
+  $(id).textContent = messages.map(message => t(message)).join(' ');
+}
 
 async function api(path, method = 'GET', payload) {
   const headers = {};
   if (room?.token) headers.Authorization = 'Bearer '+room.token;
   if (payload) headers['Content-Type'] = 'application/json';
-  const res = await fetch('/api/rooms'+path,{method,headers,body:JSON.stringify(payload)});
-  const result = await res.json();
-  if (!res.ok) throw new Error(result.error);
+  let res, result;
+  try {
+    res = await fetch('/api/rooms'+path,{method,headers,body:JSON.stringify(payload)});
+    result = await res.json();
+  } catch {
+    throw new Error('暂时无法连接，请重试。');
+  }
+  if (!res.ok) throw new Error(result.error ?? '无法处理请求。');
   return result;
 }
 
@@ -52,12 +66,12 @@ async function poll() {
     sync(state);
     synchronized = true;
     if (changed) {
-      $('error').textContent = '';
+      setError('error');
       render();
     }
   } catch (error) {
     synchronized = false;
-    $('error').textContent = error.message+' 正在重试同步。';
+    setError('error', error.message, '正在重试同步。');
     render();
   } finally { polling = false; }
 }
@@ -72,6 +86,7 @@ function start(state = null) {
   reviewPly = null;
   resultShown = false;
   if (state) sync(state);
+  setError('error');
   $('home').hidden = true;
   $('play').hidden = false;
   $('restart').hidden = Boolean(room);
@@ -79,11 +94,11 @@ function start(state = null) {
 }
 
 function status() {
-  if (room && !synchronized) return '正在重新连接';
-  if (room && !room.ready) return '等待对手加入';
+  if (room && !synchronized) return t('正在重新连接');
+  if (room && !room.ready) return t('等待对手加入');
   const outcome = gameResult(chess);
-  if (outcome) return [outcome.title,outcome.reason].filter(Boolean).join(' · ');
-  return names[chess.turn()]+'走棋'+(chess.isCheck() ? ' · 将军' : '');
+  if (outcome) return [outcome.title,outcome.reason].filter(Boolean).map(message => t(message)).join(' · ');
+  return t('{side}走棋', { side: sideName(chess.turn()) })+(chess.isCheck() ? ' · '+t('将军') : '');
 }
 
 function gameResult(game) {
@@ -97,6 +112,45 @@ function reviewPosition(history, ply) {
   return new Chess(ply === 0 ? history[0].before : history[ply-1].after);
 }
 
+const pieceValues = {p:1,n:3,b:3,r:5,q:9,k:0};
+
+function renderMaterial(board,history,flip) {
+  const totals = {w:0,b:0};
+  const captured = {w:[],b:[]};
+  for (const piece of board.flat()) {
+    if (piece) totals[piece.color] += pieceValues[piece.type];
+  }
+  for (const move of history) {
+    if (move.captured) captured[move.color].push(move.captured);
+  }
+
+  for (const [id,color] of [['materialTop',flip ? 'w' : 'b'],['materialBottom',flip ? 'b' : 'w']]) {
+    const enemy = color === 'w' ? 'b' : 'w';
+    const row = $(id);
+    row.dataset.color = color;
+    const name = document.createElement('span');
+    name.className = 'material-name';
+    name.textContent = sideName(color);
+    const icons = document.createElement('span');
+    icons.className = 'material-captures';
+    for (const type of captured[color].sort((a,b) => pieceValues[a]-pieceValues[b])) {
+      const item = document.createElement('span');
+      item.setAttribute('role','img');
+      item.setAttribute('aria-label',t('吃掉{piece}', { piece: t(pieceNames[type]) }));
+      item.append(pieceIcon(type,enemy));
+      icons.append(item);
+    }
+    const advantage = totals[color] - totals[enemy];
+    const score = document.createElement('span');
+    score.className = 'material-score';
+    if (advantage > 0) {
+      score.textContent = '+'+advantage;
+      score.setAttribute('aria-label',t('子力领先 {points} 分', { points: advantage }));
+    }
+    row.replaceChildren(name,icons,score);
+  }
+}
+
 function render() {
   const history = chess.history({verbose:true});
   if (reviewPly !== null && reviewPly > history.length) reviewPly = null;
@@ -108,6 +162,7 @@ function render() {
   const visible = {w:$('pink').checked,b:$('blue').checked};
   const contested = [];
   const flip = room?.color === 'b';
+  renderMaterial(model,reviewPly === null ? history : history.slice(0,reviewPly),flip);
   const allowed = reviewPly === null && !chess.isGameOver() && (!room || (room.ready && !room.undo && synchronized && room.color === chess.turn()));
   const legal = selected && allowed ? chess.moves({square:selected,verbose:true}) : [];
   const board = $('board');
@@ -132,8 +187,9 @@ function render() {
       if (owner && visible[owner]) cell.classList.add('control-'+owner);
       if (piece?.type === 'k' && piece.color === position.turn() && checked) cell.classList.add('in-check');
       cell.dataset.square = square;
-      cell.setAttribute('aria-label',square+(piece ? ' '+names[piece.color]+pieceNames[piece.type] : ' 空格')+
-        (disputed ? '，双方争夺' : owner && !piece ? '，'+names[owner]+'控制' : ''));
+      const occupant = piece ? t('{side}{piece}', { side: sideName(piece.color), piece: t(pieceNames[piece.type]) }) : t('空格');
+      const territory = disputed ? t('双方争夺') : owner && !piece ? t('{side}控制', { side: sideName(owner) }) : '';
+      cell.setAttribute('aria-label', [square+' '+occupant, territory].filter(Boolean).join(language === 'en' ? ', ' : '，'));
       cell.setAttribute('aria-pressed',String(square === selected));
       if (piece) {
         cell.append(pieceIcon(piece.type,piece.color));
@@ -153,21 +209,23 @@ function render() {
   }
   board.replaceChildren(cells,overlay(contested,flip,visible));
   if (focused) board.querySelector('[data-square="'+focused+'"]')?.focus({preventScroll:true});
-  $('mode').textContent = room ? '房间联机 · 你是'+names[room.color] : '本地双人';
-  $('room').textContent = room ? '房间码：'+room.code : '';
-  $('status').textContent = reviewPly === null ? status() : '回看 · 第 '+reviewPly+' 步';
+  $('mode').textContent = room ? t('房间联机 · 你是{side}', { side: sideName(room.color) }) : t('本地双人');
+  $('room').textContent = room ? t('房间码：{code}', { code: room.code }) : '';
+  $('status').textContent = reviewPly === null ? status() : t('回看 · 第 {ply} 步', { ply: reviewPly });
   const incoming = room?.undo && room.undo.color !== room.color;
   $('undo').disabled = reviewPly !== null || !history.length || Boolean(room && (!room.ready || !synchronized || room.undo));
   $('undoPrompt').hidden = !room?.undo;
-  $('undoText').textContent = incoming ? '对方请求撤回上一步，你同意吗？' : '已请求悔棋，等待对方回应。';
+  $('undoText').textContent = t(incoming ? '对方请求撤回上一步，你同意吗？' : '已请求悔棋，等待对方回应。');
   $('undoChoices').hidden = !incoming;
   renderHistory(history);
   const outcome = gameResult(chess);
   if (!outcome) resultShown = false;
-  if (outcome && !resultShown && reviewPly === null && !$('promotion').open) {
-    $('resultTitle').textContent = outcome.title;
-    $('resultReason').textContent = outcome.reason ?? '';
+  if (outcome) {
+    $('resultTitle').textContent = t(outcome.title);
+    $('resultReason').textContent = outcome.reason ? t(outcome.reason) : '';
     $('resultReason').hidden = !outcome.reason;
+  }
+  if (outcome && !resultShown && reviewPly === null && !$('promotion').open) {
     $('result').showModal();
     resultShown = true;
   }
@@ -313,18 +371,18 @@ $('board').addEventListener('click',async event => {
     if (room) sync(await api('/'+room.code+'/move','POST',{...move,revision:room.revision}));
     else lastMove = chess.move(move);
     selected = null;
-    $('error').textContent = '';
+    setError('error');
     render();
-  } catch (error) { $('error').textContent = error.message; }
+  } catch (error) { setError('error', error.message); }
   finally { busy = false; }
 });
 
 async function enter(path) {
   if (busy) return;
   busy = true;
-  $('homeError').textContent = '';
+  setError('homeError');
   try { start(await api(path,'POST')); }
-  catch (error) { $('homeError').textContent = error.message; }
+  catch (error) { setError('homeError', error.message); }
   finally { busy = false; }
 }
 
@@ -334,9 +392,9 @@ async function sendUndo(action, data = {}) {
   busy = true;
   try {
     sync(await api('/'+room.code+'/'+action,'POST',{revision:room.revision,...data}));
-    $('error').textContent = '';
+    setError('error');
     render();
-  } catch (error) { $('error').textContent = error.message; }
+  } catch (error) { setError('error', error.message); }
   finally { busy = false; }
 }
 
@@ -350,13 +408,13 @@ $('undo').onclick = () => {
 };
 $('undoYes').onclick = () => sendUndo('undo-response',{accept:true});
 $('undoNo').onclick = () => sendUndo('undo-response',{accept:false});
-$('restart').onclick = () => { if (!busy && !room && confirm('重新开始本局？')) start(); };
+$('restart').onclick = () => { if (!busy && !room && confirm(t('重新开始本局？'))) start(); };
 $('create').onclick = () => enter('');
 $('join').onsubmit = event => {
   event.preventDefault();
   const code = $('code').value.trim().toUpperCase();
   if (!/^[0-9A-F]{8}$/.test(code)) {
-    $('homeError').textContent = '请输入 8 位房间码。';
+    setError('homeError', '请输入 8 位房间码。');
     return;
   }
   enter('/'+code+'/join');
@@ -396,4 +454,118 @@ $('theme').onclick = () => {
   const dark = document.documentElement.dataset.theme !== 'dark';
   setTheme(dark);
   try { localStorage.setItem('chess-theme', dark ? 'dark' : 'light'); } catch {}
+};
+
+function setLanguage(nextLanguage) {
+  language = nextLanguage;
+  document.documentElement.lang = language;
+  for (const element of document.querySelectorAll('[data-i18n]')) {
+    element.textContent = t(element.dataset.i18n);
+  }
+  for (const attribute of ['aria-label', 'placeholder']) {
+    for (const element of document.querySelectorAll('[data-i18n-'+attribute+']')) {
+      element.setAttribute(attribute, t(element.getAttribute('data-i18n-'+attribute)));
+    }
+  }
+  const switcher = $('language');
+  switcher.lang = language === 'en' ? 'zh-CN' : 'en';
+  switcher.textContent = language === 'en' ? '中文' : 'EN';
+  switcher.setAttribute('aria-label', language === 'en' ? '切换到中文' : 'Switch to English');
+  for (const [id, messages] of Object.entries(errors)) setError(id, ...messages);
+  if (!$('play').hidden) render();
+}
+
+// English equivalents for the default Chinese interface and room API messages.
+const english = {
+  '咕咕咕象棋': 'Gugugu Chess',
+  '国际象棋 · 威胁可视化': 'Chess · Threat visualization',
+  '深色模式': 'Dark mode',
+  '粉蓝底色标出控制范围，箭头指向争夺格。': 'Shaded squares show who controls them. Arrows mark contested squares.',
+  '本地对弈': 'Local play',
+  '两人在同一台设备上轮流走棋。': 'Take turns on the same device.',
+  '开始对弈': 'Start game',
+  '房间联机': 'Online play',
+  '创建房间，把房间码发给对手。': 'Create a room and share its code with your opponent.',
+  '创建房间': 'Create room',
+  '房间码': 'Room code',
+  '输入房间码': 'Enter room code',
+  '加入': 'Join',
+  '国际象棋棋盘': 'Chessboard',
+  '同意': 'Accept',
+  '不同意': 'Decline',
+  '走棋记录': 'Move history',
+  '威胁显示': 'Show threats',
+  '粉': 'Pink',
+  '蓝': 'Blue',
+  '回到实战': 'Back to game',
+  '回合': 'Turn',
+  '粉方': 'Pink',
+  '蓝方': 'Blue',
+  '悔棋': 'Undo',
+  '重新开始': 'Restart',
+  '返回首页': 'Home',
+  '本局结束': 'Game over',
+  '查看棋局': 'View board',
+  '选择升变棋子': 'Choose a promotion piece',
+  '兵': 'pawn',
+  '马': 'knight',
+  '象': 'bishop',
+  '车': 'rook',
+  '后': 'queen',
+  '王': 'king',
+  '浅粉方': 'Pink',
+  '深蓝方': 'Blue',
+  '正在重新连接': 'Reconnecting',
+  '等待对手加入': 'Waiting for an opponent',
+  '{side}走棋': '{side} to move',
+  '将军': 'Check',
+  '蓝方胜': 'Blue wins',
+  '粉方胜': 'Pink wins',
+  '将杀': 'Checkmate',
+  '逼和': 'Stalemate',
+  '和棋': 'Draw',
+  '吃掉{piece}': 'Captured {piece}',
+  '子力领先 {points} 分': 'Material advantage: +{points}',
+  '{side}{piece}': '{side} {piece}',
+  '空格': 'Empty',
+  '双方争夺': 'Contested',
+  '{side}控制': 'Controlled by {side}',
+  '房间联机 · 你是{side}': 'Online · You are {side}',
+  '本地双人': 'Local two-player',
+  '房间码：{code}': 'Room code: {code}',
+  '回看 · 第 {ply} 步': 'Review · Ply {ply}',
+  '对方请求撤回上一步，你同意吗？': 'Your opponent requested a takeback. Accept?',
+  '已请求悔棋，等待对方回应。': 'Takeback requested. Waiting for your opponent.',
+  '重新开始本局？': 'Restart this game?',
+  '请输入 8 位房间码。': 'Enter an eight-character room code.',
+  '正在重试同步。': 'Retrying sync.',
+  '暂时无法连接，请重试。': 'Could not connect. Please try again.',
+  '请求过长。': 'The request is too long.',
+  '无法处理请求。': 'Could not process the request.',
+  '房间已满，请稍后重试。': 'The server is full. Please try again later.',
+  '房间码已占用。': 'This room code is already in use.',
+  '找不到此页面或房间。': 'Page or room not found.',
+  '找不到房间。': 'Room not found.',
+  '房间不存在或已过期。': 'This room does not exist or has expired.',
+  '这个房间已有两名玩家。': 'This room already has two players.',
+  '你尚未加入此房间。': 'You have not joined this room.',
+  '棋局已变化，请稍后重试。': 'The game has changed. Please try again.',
+  '已有待处理的悔棋请求。': 'A takeback request is already pending.',
+  '没有可处理的悔棋请求。': 'There is no pending takeback request.',
+  '当前不能走棋，请等待对手或刷新棋局。': 'You cannot move right now. Wait for your opponent or refresh the game.',
+  '无法识别这一步。': 'Could not read this move.',
+  '这一步不符合国际象棋规则。': 'This move is illegal.',
+  '不支持此操作。': 'This action is not supported.',
+  '暂时无法创建房间。': 'Could not create a room right now.',
+};
+
+function translate(language, message, values = {}) {
+  const template = language === 'en' ? (english[message] ?? message) : message;
+  return template.replace(/\{(\w+)\}/g, (_, key) => values[key]);
+}
+
+try { setLanguage(localStorage.getItem('chess-language') === 'en' ? 'en' : 'zh-CN'); } catch {}
+$('language').onclick = () => {
+  setLanguage(language === 'en' ? 'zh-CN' : 'en');
+  try { localStorage.setItem('chess-language', language); } catch {}
 };
