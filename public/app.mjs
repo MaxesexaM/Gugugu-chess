@@ -477,6 +477,23 @@ function setLanguage(nextLanguage) {
 
 // English equivalents for the default Chinese interface and room API messages.
 const english = {
+  "少一些「??」级别的失误。": "Avoid obvious blunders.",
+  "落子前扫一眼对方控制的格子和攻击线路，更容易发现送子、漏看吃子这类明显失误。": "A quick look at the opponent’s controlled squares and lines of attack can help you avoid hanging a piece or overlooking a capture.",
+  "少做脑内翻译，把注意力留给攻防。": "Spend less time mapping moves in your head.",
+  "刚学棋时，常要先回想每个棋子怎么走，再把它能控制的格子逐个映射到棋盘上。染色和箭头把这一步变得直观，让你更快进入推演。": "When you are learning, remembering how each piece moves and mapping the squares it controls takes effort. The visual cues let you focus sooner on attack, defense, and what happens next.",
+  "看懂一步棋打开了什么线路。": "See what a move opens up.",
+  "每走一步，威胁图都会更新。移开一枚挡路的棋子后，更容易看见哪条线路被打开，哪些棋子开始配合。": "The threat map updates after each move. When a piece moves out of the way, it is easier to see which lines opened and which pieces now work together.",
+  "复盘时找到漏看的那一步。": "Find the moment you missed in a review.",
+  "点走棋记录回到关键局面，对照前后的染色和箭头，找出哪一步让棋子失去保护，或让对手的威胁成形。": "Jump back to a key move in the move history and compare the shading and arrows before and after it to see when a piece lost its defender or an opposing threat took shape.",
+  "玩法简介": "How to read the board",
+  "优势": "What it helps you see",
+  "看清双方的控制范围。染色格让空间和攻防方向一目了然，初学者也能更快看懂局面。": "See where each side has influence. Shaded squares make space, attack, and defense easier to read, especially when you are learning.",
+  "读懂争夺格。顺着箭头找出双方有哪些棋子参与，再比较谁能先吃、谁能回吃，以及交换值不值。": "Read contested squares. Follow the arrows to see which pieces are involved, then compare who can capture first, who can recapture, and whether the trade is worthwhile.",
+  "发现失去保护的棋子。检查受攻击的棋子有没有后援，也顺手看看自己准备走到的格子是否危险。": "Spot undefended pieces. Check whether an attacked piece has backup and whether the square you plan to move to is safe.",
+  "少漏看远程威胁。残局棋子较少时，更容易注意到远处的车、象或后沿开放线路发起的攻击。": "Catch long-range threats. With fewer pieces in the endgame, open lines from distant rooks, bishops, and queens are easier to notice.",
+  "结合子力看局面。吃子栏显示子力差，棋盘显示空间和压力，两者一起看，更容易发现子力领先的一方是否正在被动防守。": "Read material alongside position. The capture bar shows the material difference, while the board shows space and pressure. Together they can reveal when the side ahead in material is on the defensive.",
+  "局限": "What you still need to calculate",
+  "威胁图展示当前局面。判断换子、被钉住的棋子能否回吃，或一步之后会不会出现新的攻击线，还需要自己推演。": "The threat map shows the current position. You still need to calculate exchanges, check whether a pinned piece can recapture, and look for lines that open on the next move.",
   '咕咕咕象棋': 'Gugugu Chess',
   '国际象棋 · 威胁可视化': 'Chess · Threat visualization',
   '深色模式': 'Dark mode',
