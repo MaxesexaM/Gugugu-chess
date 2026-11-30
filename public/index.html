@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>咕咕咕象棋</title><link rel="stylesheet" href="/style.css"></head>
+<body><header><a href="/"><i class="brand-mark" aria-hidden="true"></i>咕咕咕象棋</a><span>国际象棋 · 威胁可视化</span><button id="theme" type="button" aria-pressed="false">深色模式</button></header>
+<main><section id="home">
+<div class="hero"><div><h1>咕咕咕象棋</h1><p>粉蓝底色标出控制范围，箭头指向争夺格。</p></div><div class="study" aria-hidden="true"><div id="studyBoard"></div></div></div>
+<div class="options"><article class="local-card"><h2>本地对弈</h2><p>两人在同一台设备上轮流走棋。</p><button id="local">开始对弈</button></article>
+<article class="online-card"><h2>房间联机</h2><p>创建房间，把房间码发给对手。</p><button id="create">创建房间</button><form id="join"><input id="code" aria-label="房间码" placeholder="输入房间码" required maxlength="8"><button>加入</button></form></article></div><p id="homeError" role="alert"></p>
+</section>
+<section id="play" hidden><div class="arena"><div><div id="board" aria-label="国际象棋棋盘"></div></div><aside><p id="mode"></p><h2 id="status" aria-live="polite"></h2><p id="room"></p><p id="error" role="alert"></p><div id="undoPrompt" hidden><p id="undoText" aria-live="polite"></p><div id="undoChoices"><button id="undoYes">同意</button> <button id="undoNo">不同意</button></div></div><section class="move-panel"><div class="move-heading"><h3>走棋记录</h3><fieldset><legend>威胁显示</legend><label><input type="checkbox" id="pink" checked> 粉</label><label><input type="checkbox" id="blue" checked> 蓝</label></fieldset></div><button id="live" hidden>回到实战</button><div class="move-scroll"><table><thead><tr><th scope="col">回合</th><th scope="col">粉方</th><th scope="col">蓝方</th></tr></thead><tbody id="moves"></tbody></table></div></section><div class="actions"><button id="undo">悔棋</button> <button id="restart">重新开始</button> <a class="home-link" href="/">返回首页</a></div></aside></div></section>
+<dialog id="result"><form method="dialog"><p>本局结束</p><h2 id="resultTitle"></h2><p id="resultReason"></p><button>查看棋局</button></form></dialog>
+<dialog id="promotion"><form method="dialog"><h2>选择升变棋子</h2><button value="q" aria-label="后"></button> <button value="r" aria-label="车"></button> <button value="b" aria-label="象"></button> <button value="n" aria-label="马"></button></form></dialog>
+</main><script type="module" src="/app.mjs"></script></body></html>
