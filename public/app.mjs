@@ -15,7 +15,7 @@ let lastMove = null;
 let moveCount = 0;
 let reviewPly = null;
 let resultShown = false;
-let language = 'zh-CN';
+let language = 'en';
 const t = (message, values) => translate(language, message, values);
 const sideName = color => t(names[color]);
 const errors = { error: [], homeError: [] };
@@ -475,7 +475,7 @@ function setLanguage(nextLanguage) {
   if (!$('play').hidden) render();
 }
 
-// English equivalents for the default Chinese interface and room API messages.
+// English equivalents for the Chinese interface strings and room API messages.
 const english = {
   "少一些「??」级别的失误。": "Avoid obvious blunders.",
   "落子前扫一眼对方控制的格子和攻击线路，更容易发现送子、漏看吃子这类明显失误。": "A quick look at the opponent’s controlled squares and lines of attack can help you avoid hanging a piece or overlooking a capture.",
@@ -586,7 +586,10 @@ function translate(language, message, values = {}) {
   return template.replace(/\{(\w+)\}/g, (_, key) => values[key]);
 }
 
-try { setLanguage(localStorage.getItem('chess-language') === 'en' ? 'en' : 'zh-CN'); } catch {}
+try {
+  if (localStorage.getItem('chess-language') === 'zh-CN') language = 'zh-CN';
+} catch {}
+setLanguage(language);
 $('language').onclick = () => {
   setLanguage(language === 'en' ? 'zh-CN' : 'en');
   try { localStorage.setItem('chess-language', language); } catch {}
