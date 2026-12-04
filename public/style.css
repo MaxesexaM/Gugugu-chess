@@ -433,11 +433,11 @@ dialog h2 { margin-bottom: 16px; font-size: 28px }
   .hero p { margin-top: 8px; line-height: 1.45 }
   .study { justify-self: end }
   #studyBoard { width: clamp(70px,20vw,107px) }
-  :root:lang(en) .hero { padding-block: 32px 22px }
+  :root:lang(en) .hero { padding-block: 28px 19px }
   .options { gap: 12px; margin-top: 12px }
   #home article { padding: 15px 17px }
-  .options article::before { margin-bottom: 9px }
-  .options article p { margin-block: 6px 10px; line-height: 1.45 }
+  .options article::before { margin-bottom: 7px }
+  .options article p { margin-block: 5px 8px; line-height: 1.45 }
   .options #join { margin-top: 9px }
   .options #match { margin-block: 0 }
   :root:lang(en) .options button { padding-inline: 10px; font-size: 14px }
@@ -452,8 +452,8 @@ dialog h2 { margin-bottom: 16px; font-size: 28px }
     min-height: calc(100svh - 74px);
   }
   :root:lang(zh) .hero {
-    min-height: clamp(202px,29svh,218px);
-    padding-block: 34px 24px;
+    min-height: clamp(192px,27.5svh,208px);
+    padding-block: 30px 21px;
   }
   :root:lang(zh) .hero > div:first-child {
     display: flex;
@@ -467,15 +467,15 @@ dialog h2 { margin-bottom: 16px; font-size: 28px }
   :root:lang(zh) .hero p { font-size: 16px; -webkit-text-stroke: .35px var(--page) }
   :root:lang(zh) .options { gap: 16px }
   :root:lang(zh) #home article { padding-block: 18px }
-  :root:lang(zh) .options article::before { margin-bottom: calc(16px + var(--home-spacing)) }
+  :root:lang(zh) .options article::before { margin-bottom: calc(13px + var(--home-spacing)) }
   :root:lang(zh) .options h2 { font-size: 30px; -webkit-text-stroke: var(--mobile-heading-stroke) var(--panel) }
   :root:lang(zh) .options article > p {
-    margin-block: calc(9px + var(--home-spacing)) calc(14px + var(--home-spacing));
+    margin-block: calc(7px + var(--home-spacing)) calc(11px + var(--home-spacing));
     font-size: 15px;
     line-height: 1.55;
   }
   :root:lang(zh) .options :is(button,input) { font-size: 16px }
-  :root:lang(zh) .options #join { margin-top: calc(13px + var(--home-spacing)) }
+  :root:lang(zh) .options #join { margin-top: calc(10px + var(--home-spacing)) }
 }
 @media(max-width:350px) {
   .hero { column-gap: 12px }
@@ -488,4 +488,8 @@ dialog h2 { margin-bottom: 16px; font-size: 28px }
   }
   :root:lang(zh) .options { gap: 14px }
   :root:lang(zh) #home article { padding-block: 15px }
+}
+@media(pointer:coarse) {
+  html,#board { touch-action: manipulation; touch-action: pan-x pan-y }
+  #code,:root:lang(en) #code { font-size: 16px }
 }

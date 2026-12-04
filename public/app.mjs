@@ -15,7 +15,7 @@ let lastMove = null;
 let moveCount = 0;
 let reviewPly = null;
 let resultShown = false;
-let language = 'en';
+let language = document.documentElement.lang;
 let moveAudio;
 let matchTicket;
 let leaveSent = false;
@@ -611,6 +611,7 @@ function setLanguage(nextLanguage) {
   switcher.textContent = language === 'en' ? '中文' : 'EN';
   switcher.setAttribute('aria-label', language === 'en' ? '切换到中文' : 'Switch to English');
   for (const [id, messages] of Object.entries(errors)) setError(id, ...messages);
+  delete document.documentElement.dataset.languagePending;
   if (!$('play').hidden) render();
 }
 
@@ -740,13 +741,9 @@ function translate(language, message, values = {}) {
   return template.replace(/\{(\w+)\}/g, (_, key) => values[key]);
 }
 
-let dark = false;
-try {
-  if (localStorage.getItem('chess-language') === 'zh-CN') language = 'zh-CN';
-  dark = localStorage.getItem('chess-theme') === 'dark';
-} catch {}
-setTheme(dark);
+setTheme(document.documentElement.dataset.theme === 'dark');
 setLanguage(language);
+document.addEventListener('gesturestart',event => event.preventDefault(),{passive:false});
 $('language').onclick = () => {
   setLanguage(language === 'en' ? 'zh-CN' : 'en');
   try { localStorage.setItem('chess-language', language); } catch {}

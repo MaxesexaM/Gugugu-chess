@@ -1,5 +1,14 @@
 <!doctype html>
-<html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title data-i18n="咕咕咕象棋">Gugugu Chess</title><link rel="stylesheet" href="/style.css"></head>
+<html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title data-i18n="咕咕咕象棋">Gugugu Chess</title><style>[data-language-pending] body { visibility: hidden }</style><script>
+  try {
+    const root = document.documentElement;
+    if (localStorage.getItem('chess-theme') === 'dark') root.dataset.theme = 'dark';
+    if (localStorage.getItem('chess-language') === 'zh-CN') {
+      root.lang = 'zh-CN';
+      root.dataset.languagePending = '';
+    }
+  } catch {}
+</script><link rel="stylesheet" href="/style.css"></head>
 <body><header><a href="/"><i class="brand-mark" aria-hidden="true"></i><strong data-i18n="咕咕咕象棋">Gugugu Chess</strong></a><span data-i18n="国际象棋 · 威胁可视化">Chess · Threat visualization</span><button id="language" type="button" lang="zh-CN" aria-label="切换到中文">中文</button><button id="theme" type="button" data-i18n="深色模式">Dark mode</button></header>
 <main><section id="home">
 <div class="home-start">
@@ -45,4 +54,4 @@
 <section id="play" hidden><div class="arena"><div class="board-area"><div id="materialTop" class="material-row"></div><div id="board" aria-label="Chessboard" data-i18n-aria-label="国际象棋棋盘"></div><div id="materialBottom" class="material-row"></div></div><aside><p id="mode"></p><h2 id="status" aria-live="polite"></h2><div id="roomInfo" hidden><div class="room-code"><p id="room"></p><button id="copyInvite" type="button" aria-label="Copy invite link" data-i18n-aria-label="复制邀请链接"></button><span id="inviteStatus" role="status"></span></div><input id="inviteLink" type="url" readonly hidden aria-label="Invite link" data-i18n-aria-label="邀请链接"></div><p id="error" role="alert"></p><div id="undoPrompt" hidden><p id="undoText" aria-live="polite"></p><div id="undoChoices"><button id="undoYes" data-i18n="同意">Accept</button> <button id="undoNo" data-i18n="不同意">Decline</button></div></div><section class="move-panel"><div class="move-heading"><h3 data-i18n="走棋记录">Move history</h3><fieldset><legend data-i18n="威胁显示">Show threats</legend><label><input type="checkbox" id="pink" checked> <span data-i18n="粉">Pink</span></label><label><input type="checkbox" id="blue" checked> <span data-i18n="蓝">Blue</span></label></fieldset></div><button id="live" hidden data-i18n="回到实战">Back to game</button><div class="move-scroll"><table><thead><tr><th scope="col" data-i18n="回合">Turn</th><th scope="col" data-i18n="粉方">Pink</th><th scope="col" data-i18n="蓝方">Blue</th></tr></thead><tbody id="moves"></tbody></table></div></section><div class="actions"><button id="undo" data-i18n="悔棋">Undo</button> <button id="restart" data-i18n="重新开始">Restart</button> <a class="home-link" href="/" data-i18n="返回首页">Home</a></div></aside></div></section>
 <dialog id="result"><form method="dialog"><p data-i18n="本局结束">Game over</p><h2 id="resultTitle"></h2><p id="resultReason"></p><button data-i18n="查看棋局">View board</button></form></dialog>
 <dialog id="promotion"><form method="dialog"><h2 data-i18n="选择升变棋子">Choose a promotion piece</h2><button value="q" aria-label="queen" data-i18n-aria-label="后"></button> <button value="r" aria-label="rook" data-i18n-aria-label="车"></button> <button value="b" aria-label="bishop" data-i18n-aria-label="象"></button> <button value="n" aria-label="knight" data-i18n-aria-label="马"></button></form></dialog>
-</main><script type="module" src="/app.mjs"></script></body></html>
+</main><script type="module" src="/app.mjs" onerror="delete document.documentElement.dataset.languagePending"></script></body></html>
