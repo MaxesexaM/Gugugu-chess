@@ -2,7 +2,7 @@ import { Chess } from './chess.mjs';
 import { threatMap } from './threats.mjs';
 
 const $ = id => document.getElementById(id);
-const names = {w:'浅粉方',b:'深蓝方'};
+const names = {w:'粉方',b:'蓝方'};
 const pieceNames = {p:'兵',n:'马',b:'象',r:'车',q:'后',k:'王'};
 const inks = {w:'var(--rose-ink)',b:'var(--blue-ink)'};
 let chess = new Chess();
@@ -16,9 +16,13 @@ let moveCount = 0;
 let reviewPly = null;
 let resultShown = false;
 let language = 'en';
+let moveAudio;
+let matchTicket;
+let leaveSent = false;
 const t = (message, values) => translate(language, message, values);
 const sideName = color => t(names[color]);
 const errors = { error: [], homeError: [] };
+const roomCodePattern = /^[0-9A-F]{8}$/;
 
 function setError(id, ...messages) {
   errors[id] = messages;
@@ -63,11 +67,12 @@ async function poll() {
   try {
     const state = await api('/'+room.code);
     const changed = state.revision > room.revision || !synchronized;
+    const advanced = state.moves.length > moveCount;
     sync(state);
     synchronized = true;
     if (changed) {
       setError('error');
-      render();
+      render(advanced ? lastMove : null);
     }
   } catch (error) {
     synchronized = false;
@@ -85,16 +90,19 @@ function start(state = null) {
   synchronized = true;
   reviewPly = null;
   resultShown = false;
+  leaveSent = false;
   if (state) sync(state);
   setError('error');
   $('home').hidden = true;
   $('play').hidden = false;
   $('restart').hidden = Boolean(room);
+  $('roomInfo').hidden = !room;
   render();
 }
 
 function status() {
   if (room && !synchronized) return t('正在重新连接');
+  if (room?.opponentLeft) return t('你的对手已退出房间。');
   if (room && !room.ready) return t('等待对手加入');
   const outcome = gameResult(chess);
   if (outcome) return [outcome.title,outcome.reason].filter(Boolean).map(message => t(message)).join(' · ');
@@ -151,7 +159,7 @@ function renderMaterial(board,history,flip) {
   }
 }
 
-function render() {
+function render(move = null) {
   const history = chess.history({verbose:true});
   if (reviewPly !== null && reviewPly > history.length) reviewPly = null;
   const position = reviewPly === null ? chess : reviewPosition(history,reviewPly);
@@ -163,7 +171,7 @@ function render() {
   const contested = [];
   const flip = room?.color === 'b';
   renderMaterial(model,reviewPly === null ? history : history.slice(0,reviewPly),flip);
-  const allowed = reviewPly === null && !chess.isGameOver() && (!room || (room.ready && !room.undo && synchronized && room.color === chess.turn()));
+  const allowed = reviewPly === null && !chess.isGameOver() && (!room || (room.ready && !room.opponentLeft && !room.undo && synchronized && room.color === chess.turn()));
   const legal = selected && allowed ? chess.moves({square:selected,verbose:true}) : [];
   const board = $('board');
   const focused = document.activeElement?.dataset.square;
@@ -179,7 +187,7 @@ function render() {
       const blueControls = b.length > 0 || piece?.color === 'b';
       const disputed = pinkControls && blueControls;
       const owner = piece?.color ?? (disputed ? null : w.length ? 'w' : b.length ? 'b' : null);
-      if (disputed) contested.push(...w, ...b);
+      if (displayedMove && disputed) contested.push(...w, ...b);
       const cell = document.createElement('button');
       cell.className = 'cell'+((x+y)%2 ? ' dark' : '')+(selected === square ? ' selected' : '')+
         (displayedMove && [displayedMove.from,displayedMove.to].includes(square) ? ' last' : '')+
@@ -208,13 +216,17 @@ function render() {
     }
   }
   board.replaceChildren(cells,overlay(contested,flip,visible));
+  if (move?.from && reviewPly === null) playMoveEffects(board,move);
   if (focused) board.querySelector('[data-square="'+focused+'"]')?.focus({preventScroll:true});
   $('mode').textContent = room ? t('房间联机 · 你是{side}', { side: sideName(room.color) }) : t('本地双人');
   $('room').textContent = room ? t('房间码：{code}', { code: room.code }) : '';
-  $('status').textContent = reviewPly === null ? status() : t('回看 · 第 {ply} 步', { ply: reviewPly });
+  const heading = $('status');
+  heading.textContent = reviewPly === null || room?.opponentLeft ? status() : t('回看 · 第 {ply} 步', { ply: reviewPly });
+  heading.dataset.turn = reviewPly === null && !chess.isGameOver() &&
+    (!room || (room.ready && !room.opponentLeft && synchronized)) ? chess.turn() : '';
   const incoming = room?.undo && room.undo.color !== room.color;
-  $('undo').disabled = reviewPly !== null || !history.length || Boolean(room && (!room.ready || !synchronized || room.undo));
-  $('undoPrompt').hidden = !room?.undo;
+  $('undo').disabled = reviewPly !== null || !history.length || Boolean(room && (!room.ready || room.opponentLeft || !synchronized || room.undo));
+  $('undoPrompt').hidden = !room?.undo || room.opponentLeft;
   $('undoText').textContent = t(incoming ? '对方请求撤回上一步，你同意吗？' : '已请求悔棋，等待对方回应。');
   $('undoChoices').hidden = !incoming;
   renderHistory(history);
@@ -298,7 +310,7 @@ function unitVector([x,y], [a,b]) {
   return [(a-x)/length,(b-y)/length];
 }
 
-function arrowGeometry(from, to, capture) {
+function arrowGeometry(from, to, occupied) {
   const [x,y] = from;
   const [a,b] = to;
   const horizontal = Math.abs(a-x);
@@ -308,11 +320,12 @@ function arrowGeometry(from, to, capture) {
     horizontal === 100 && vertical === 200 ? [x,b] : null;
   const [startX,startY] = unitVector(from,elbow ?? to);
   const [endX,endY] = unitVector(elbow ?? from,to);
-  const inset = capture ? 31 : 0;
+  const inset = occupied ? 31 : 0;
   const tip = [a-endX*inset,b-endY*inset];
   const headLength = 27;
   const headHalfWidth = 16;
-  const [baseX,baseY] = [tip[0]-endX*headLength,tip[1]-endY*headLength];
+  const length = occupied ? 20 : headLength;
+  const [baseX,baseY] = [tip[0]-endX*length,tip[1]-endY*length];
   const shaft = [[x+startX*34,y+startY*34], ...(elbow ? [elbow] : []), [baseX,baseY]];
   const head = [tip,[baseX-endY*headHalfWidth,baseY+endX*headHalfWidth],
     [baseX+endY*headHalfWidth,baseY-endX*headHalfWidth]];
@@ -323,9 +336,9 @@ function overlay(arrows,flip,visible) {
   const layer = svg('svg',{class:'arrows',viewBox:'0 0 800 800','aria-hidden':'true'});
   const point = ([x,y]) => flip ? [750-x*100,750-y*100] : [50+x*100,50+y*100];
   const coordinates = points => points.map(pair => pair.join(',')).join(' ');
-  for (const {from,to,color,capture} of arrows) {
+  for (const {from,to,color,occupied} of arrows) {
     if (!visible[color]) continue;
-    const {shaft,head} = arrowGeometry(point(from),point(to),capture);
+    const {shaft,head} = arrowGeometry(point(from),point(to),occupied);
     const arrow = svg('g',{opacity:0.27});
     arrow.append(
       svg('polyline',{points:coordinates(shaft),fill:'none',stroke:inks[color],
@@ -335,6 +348,42 @@ function overlay(arrows,flip,visible) {
     layer.append(arrow);
   }
   return layer;
+}
+
+function enableMoveSound() {
+  const Audio = window.AudioContext ?? window.webkitAudioContext;
+  if (!Audio) return;
+  moveAudio ??= new Audio();
+  if (moveAudio.state === 'suspended') moveAudio.resume().catch(() => {});
+}
+
+function playMoveEffects(board,move) {
+  const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 150;
+  function slide(from,to) {
+    const source = board.querySelector('[data-square="'+from+'"]').getBoundingClientRect();
+    const piece = board.querySelector('[data-square="'+to+'"] .chess-icon');
+    const target = piece.parentElement.getBoundingClientRect();
+    piece.animate([{transform:`translate(${source.x-target.x}px,${source.y-target.y}px)`},
+      {transform:'translate(0,0)'}],{duration,easing:'cubic-bezier(.2,.7,.35,1)'});
+  }
+  if (duration) {
+    slide(move.from,move.to);
+    const rank = move.to[1];
+    if (move.flags.includes('k')) slide('h'+rank,'f'+rank);
+    if (move.flags.includes('q')) slide('a'+rank,'d'+rank);
+  }
+  if (moveAudio?.state !== 'running') return;
+  const start = moveAudio.currentTime + duration/1000;
+  const knock = moveAudio.createOscillator();
+  const volume = moveAudio.createGain();
+  knock.type = 'triangle';
+  knock.frequency.setValueAtTime(230,start);
+  knock.frequency.exponentialRampToValueAtTime(95,start+.045);
+  volume.gain.setValueAtTime(.32,start);
+  volume.gain.exponentialRampToValueAtTime(.001,start+.07);
+  knock.connect(volume).connect(moveAudio.destination);
+  knock.start(start);
+  knock.stop(start+.075);
 }
 
 async function choosePromotion() {
@@ -351,7 +400,7 @@ async function choosePromotion() {
 
 $('board').addEventListener('click',async event => {
   const square = event.target.closest('.cell')?.dataset.square;
-  if (!square || busy || reviewPly !== null || chess.isGameOver() || (room && (!room.ready || room.undo || !synchronized || room.color !== chess.turn()))) return;
+  if (!square || busy || reviewPly !== null || chess.isGameOver() || (room && (!room.ready || room.opponentLeft || room.undo || !synchronized || room.color !== chess.turn()))) return;
   const piece = chess.get(square);
   if (piece?.color === chess.turn()) {
     selected = square === selected ? null : square;
@@ -372,13 +421,14 @@ $('board').addEventListener('click',async event => {
     else lastMove = chess.move(move);
     selected = null;
     setError('error');
-    render();
+    render(lastMove);
   } catch (error) { setError('error', error.message); }
   finally { busy = false; }
 });
 
 async function enter(path) {
-  if (busy) return;
+  if (busy || matchTicket) return;
+  enableMoveSound();
   busy = true;
   setError('homeError');
   try { start(await api(path,'POST')); }
@@ -386,7 +436,11 @@ async function enter(path) {
   finally { busy = false; }
 }
 
-$('local').onclick = () => { if (!busy) start(); };
+$('local').onclick = () => {
+  if (busy || matchTicket) return;
+  enableMoveSound();
+  start();
+};
 async function sendUndo(action, data = {}) {
   if (busy || !room || !synchronized) return;
   busy = true;
@@ -410,10 +464,94 @@ $('undoYes').onclick = () => sendUndo('undo-response',{accept:true});
 $('undoNo').onclick = () => sendUndo('undo-response',{accept:false});
 $('restart').onclick = () => { if (!busy && !room && confirm(t('重新开始本局？'))) start(); };
 $('create').onclick = () => enter('');
+function leaveRoom() {
+  if (!room || leaveSent) return;
+  leaveSent = true;
+  fetch('/api/rooms/'+room.code+'/leave',{
+    method:'POST',
+    headers:{Authorization:'Bearer '+room.token},
+    keepalive:true,
+  }).catch(() => {});
+}
+window.addEventListener('pagehide',leaveRoom);
+window.addEventListener('pageshow',event => {
+  if (event.persisted && leaveSent) location.reload();
+});
+for (const link of document.querySelectorAll('header a,.home-link')) {
+  link.addEventListener('click',event => {
+    if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) leaveRoom();
+  });
+}
+$('match').onclick = async () => {
+  if (busy) return;
+  const button = $('match');
+  const status = $('matchStatus');
+  if (matchTicket) {
+    const cancelled = matchTicket;
+    matchTicket = null;
+    delete status.dataset.i18n;
+    status.textContent = '';
+    button.dataset.i18n = '在线匹配';
+    button.textContent = t('在线匹配');
+    api('/match/'+cancelled,'DELETE').catch(() => {});
+    return;
+  }
+  enableMoveSound();
+  const ticket = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2,'0')).join('');
+  matchTicket = ticket;
+  setError('homeError');
+  status.dataset.i18n = '正在寻找对手…';
+  status.textContent = t(status.dataset.i18n);
+  button.dataset.i18n = '取消匹配';
+  button.textContent = t(button.dataset.i18n);
+  try {
+    while (matchTicket === ticket) {
+      const result = await api('/match/'+ticket,'POST');
+      if (matchTicket !== ticket) break;
+      if (!result.waiting) {
+        start(result);
+        break;
+      }
+      await new Promise(resolve => setTimeout(resolve,1500));
+    }
+  } catch (error) {
+    if (matchTicket === ticket) setError('homeError',error.message);
+  } finally {
+    if (matchTicket === ticket) {
+      matchTicket = null;
+      delete status.dataset.i18n;
+      status.textContent = '';
+      button.dataset.i18n = '在线匹配';
+      button.textContent = t(button.dataset.i18n);
+    }
+  }
+};
+const invitedCode = new URL(location.href).searchParams.get('room')?.trim().toUpperCase();
+if (invitedCode && roomCodePattern.test(invitedCode)) $('code').value = invitedCode;
+
+$('copyInvite').onclick = async () => {
+  if (!room) return;
+  const url = new URL('/', location.origin);
+  url.searchParams.set('room', room.code);
+  const link = $('inviteLink');
+  const status = $('inviteStatus');
+  try {
+    await navigator.clipboard.writeText(url.href);
+    link.hidden = true;
+    status.dataset.i18n = '已复制';
+  } catch {
+    link.value = url.href;
+    link.hidden = false;
+    link.focus();
+    link.select();
+    status.dataset.i18n = '请手动复制邀请链接。';
+  }
+  status.textContent = t(status.dataset.i18n);
+};
 $('join').onsubmit = event => {
   event.preventDefault();
   const code = $('code').value.trim().toUpperCase();
-  if (!/^[0-9A-F]{8}$/.test(code)) {
+  if (!roomCodePattern.test(code)) {
     setError('homeError', '请输入 8 位房间码。');
     return;
   }
@@ -447,9 +585,10 @@ setInterval(poll,800);
 
 function setTheme(dark) {
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  $('theme').setAttribute('aria-pressed', String(dark));
+  const button = $('theme');
+  button.dataset.i18n = dark ? '浅色模式' : '深色模式';
+  button.textContent = t(button.dataset.i18n);
 }
-try { setTheme(localStorage.getItem('chess-theme') === 'dark'); } catch {}
 $('theme').onclick = () => {
   const dark = document.documentElement.dataset.theme !== 'dark';
   setTheme(dark);
@@ -477,6 +616,16 @@ function setLanguage(nextLanguage) {
 
 // English equivalents for the Chinese interface strings and room API messages.
 const english = {
+  '你的对手已退出房间。': 'Your opponent left the room.',
+  '对局已结束。': 'This game has ended.',
+  '在线匹配': 'Find opponent',
+  '取消匹配': 'Cancel matchmaking',
+  '正在寻找对手…': 'Looking for an opponent…',
+  "怎么玩咕咕咕象棋": "How to play Gugugu Chess",
+  "粉色和蓝色的格子代表双方各自控制的地盘。": "Pink and blue squares show the territory each side controls.",
+  "只被对方箭头指着的棋子是孤子，可以优先检查能不能吃。": "A piece with only opposing arrows pointing at it is undefended. Check whether you can capture it.",
+  "数一数争夺格上双方的箭头，箭头多的一方通常支援更多。": "Count the arrows on a contested square to see which side has more support.",
+  "落子前看看目标格有没有对方的箭头，或者是不是对方颜色。": "Before moving, check whether the destination has an opposing arrow or is shaded in your opponent’s color.",
   "少一些「??」级别的失误。": "Avoid obvious blunders.",
   "落子前扫一眼对方控制的格子和攻击线路，更容易发现送子、漏看吃子这类明显失误。": "A quick look at the opponent’s controlled squares and lines of attack can help you avoid hanging a piece or overlooking a capture.",
   "少做脑内翻译，把注意力留给攻防。": "Spend less time mapping moves in your head.",
@@ -498,16 +647,23 @@ const english = {
   "结合子力看局面。": "Read material alongside position.",
   "吃子栏显示子力差，棋盘显示空间和压力，两者一起看，更容易发现子力领先的一方是否正在被动防守。": "The capture bar shows the material difference, while the board shows space and pressure. Together they can reveal when the side ahead in material is on the defensive.",
   "局限": "What you still need to calculate",
-  "威胁图展示当前局面。判断换子、被钉住的棋子能否回吃，或一步之后会不会出现新的攻击线，还需要自己推演。": "The threat map shows the current position. You still need to calculate exchanges, check whether a pinned piece can recapture, and look for lines that open on the next move.",
+  "威胁图展示当前局面。": "The threat map shows the current position.",
+  "判断换子、被钉住的棋子能否回吃，或一步之后会不会出现新的攻击线，还需要自己推演。": "You still need to calculate exchanges, check whether a pinned piece can recapture, and look for lines that open on the next move.",
   '咕咕咕象棋': 'Gugugu Chess',
   '国际象棋 · 威胁可视化': 'Chess · Threat visualization',
   '深色模式': 'Dark mode',
-  '粉蓝底色标出控制范围，箭头指向争夺格。': 'Shaded squares show who controls them. Arrows mark contested squares.',
+  '浅色模式': 'Light mode',
+  '粉蓝底色标出控制范围，': 'Shaded squares show who controls them.',
+  '箭头指向争夺格。': 'Arrows mark contested squares.',
   '本地对弈': 'Local play',
   '两人在同一台设备上轮流走棋。': 'Take turns on the same device.',
   '开始对弈': 'Start game',
   '房间联机': 'Online play',
-  '创建房间，把房间码发给对手。': 'Create a room and share its code with your opponent.',
+  '创建房间，把邀请链接发给对手。': 'Create a room and share its invite link with your opponent.',
+  '复制邀请链接': 'Copy invite link',
+  '邀请链接': 'Invite link',
+  '已复制': 'Copied',
+  '请手动复制邀请链接。': 'Copy the invite link manually.',
   '创建房间': 'Create room',
   '房间码': 'Room code',
   '输入房间码': 'Enter room code',
@@ -535,8 +691,6 @@ const english = {
   '车': 'rook',
   '后': 'queen',
   '王': 'king',
-  '浅粉方': 'Pink',
-  '深蓝方': 'Blue',
   '正在重新连接': 'Reconnecting',
   '等待对手加入': 'Waiting for an opponent',
   '{side}走棋': '{side} to move',
@@ -586,9 +740,12 @@ function translate(language, message, values = {}) {
   return template.replace(/\{(\w+)\}/g, (_, key) => values[key]);
 }
 
+let dark = false;
 try {
   if (localStorage.getItem('chess-language') === 'zh-CN') language = 'zh-CN';
+  dark = localStorage.getItem('chess-theme') === 'dark';
 } catch {}
+setTheme(dark);
 setLanguage(language);
 $('language').onclick = () => {
   setLanguage(language === 'en' ? 'zh-CN' : 'en');

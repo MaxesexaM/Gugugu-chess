@@ -1,14 +1,25 @@
 <!doctype html>
 <html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title data-i18n="咕咕咕象棋">Gugugu Chess</title><link rel="stylesheet" href="/style.css"></head>
-<body><header><a href="/"><i class="brand-mark" aria-hidden="true"></i><strong data-i18n="咕咕咕象棋">Gugugu Chess</strong></a><span data-i18n="国际象棋 · 威胁可视化">Chess · Threat visualization</span><button id="language" type="button" lang="zh-CN" aria-label="切换到中文">中文</button><button id="theme" type="button" aria-pressed="false" data-i18n="深色模式">Dark mode</button></header>
+<body><header><a href="/"><i class="brand-mark" aria-hidden="true"></i><strong data-i18n="咕咕咕象棋">Gugugu Chess</strong></a><span data-i18n="国际象棋 · 威胁可视化">Chess · Threat visualization</span><button id="language" type="button" lang="zh-CN" aria-label="切换到中文">中文</button><button id="theme" type="button" data-i18n="深色模式">Dark mode</button></header>
 <main><section id="home">
-<div class="hero"><div><h1 data-i18n="咕咕咕象棋">Gugugu Chess</h1><p data-i18n="粉蓝底色标出控制范围，箭头指向争夺格。">Shaded squares show who controls them. Arrows mark contested squares.</p></div><div class="study" aria-hidden="true"><div id="studyBoard"></div></div></div>
+<div class="home-start">
+<div class="hero"><div><h1 data-i18n="咕咕咕象棋">Gugugu Chess</h1><p><span data-i18n="粉蓝底色标出控制范围，">Shaded squares show who controls them.</span><br class="hero-subtitle-break"> <span data-i18n="箭头指向争夺格。">Arrows mark contested squares.</span></p></div><div class="study" aria-hidden="true"><div id="studyBoard"></div></div></div>
 <div class="options"><article class="local-card"><h2 data-i18n="本地对弈">Local play</h2><p data-i18n="两人在同一台设备上轮流走棋。">Take turns on the same device.</p><button id="local" data-i18n="开始对弈">Start game</button></article>
-<article class="online-card"><h2 data-i18n="房间联机">Online play</h2><p data-i18n="创建房间，把房间码发给对手。">Create a room and share its code with your opponent.</p><button id="create" data-i18n="创建房间">Create room</button><form id="join" novalidate><input id="code" aria-label="Room code" data-i18n-aria-label="房间码" placeholder="Enter room code" data-i18n-placeholder="输入房间码" required maxlength="8"><button data-i18n="加入">Join</button></form></article></div><p id="homeError" role="alert"></p>
+<article class="online-card"><h2 data-i18n="房间联机">Online play</h2><p data-i18n="创建房间，把邀请链接发给对手。">Create a room and share its invite link with your opponent.</p><div class="online-actions"><button id="create" data-i18n="创建房间">Create room</button> <button id="match" type="button" data-i18n="在线匹配">Find opponent</button><p id="matchStatus" role="status"></p></div><form id="join" novalidate><input id="code" aria-label="Room code" data-i18n-aria-label="房间码" placeholder="Enter room code" data-i18n-placeholder="输入房间码" required maxlength="8"><button data-i18n="加入">Join</button></form></article></div><p id="homeError" role="alert"></p>
+</div>
 <details class="intro">
   <summary data-i18n="玩法简介">How to read the board</summary>
   <div class="intro-body">
     <section>
+      <h2 data-i18n="怎么玩咕咕咕象棋">How to play Gugugu Chess</h2>
+      <ul>
+        <li data-i18n="粉色和蓝色的格子代表双方各自控制的地盘。">Pink and blue squares show the territory each side controls.</li>
+        <li data-i18n="只被对方箭头指着的棋子是孤子，可以优先检查能不能吃。">A piece with only opposing arrows pointing at it is undefended. Check whether you can capture it.</li>
+        <li data-i18n="数一数争夺格上双方的箭头，箭头多的一方通常支援更多。">Count the arrows on a contested square to see which side has more support.</li>
+        <li data-i18n="落子前看看目标格有没有对方的箭头，或者是不是对方颜色。">Before moving, check whether the destination has an opposing arrow or is shaded in your opponent’s color.</li>
+      </ul>
+    </section>
+    <section class="intro-benefits">
       <h2 data-i18n="优势">What it helps you see</h2>
       <ul>
         <li><strong data-i18n="看清双方的控制范围。">See where each side has influence.</strong> <span data-i18n="染色格让空间和攻防方向一目了然，初学者也能更快看懂局面。">Shaded squares make space, attack, and defense easier to read, especially when you are learning.</span></li>
@@ -24,12 +35,14 @@
     </section>
     <section>
       <h2 data-i18n="局限">What you still need to calculate</h2>
-      <p data-i18n="威胁图展示当前局面。判断换子、被钉住的棋子能否回吃，或一步之后会不会出现新的攻击线，还需要自己推演。">The threat map shows the current position. You still need to calculate exchanges, check whether a pinned piece can recapture, and look for lines that open on the next move.</p>
+      <ul>
+        <li><strong data-i18n="威胁图展示当前局面。">The threat map shows the current position.</strong> <span data-i18n="判断换子、被钉住的棋子能否回吃，或一步之后会不会出现新的攻击线，还需要自己推演。">You still need to calculate exchanges, check whether a pinned piece can recapture, and look for lines that open on the next move.</span></li>
+      </ul>
     </section>
   </div>
 </details>
 </section>
-<section id="play" hidden><div class="arena"><div class="board-area"><div id="materialTop" class="material-row"></div><div id="board" aria-label="Chessboard" data-i18n-aria-label="国际象棋棋盘"></div><div id="materialBottom" class="material-row"></div></div><aside><p id="mode"></p><h2 id="status" aria-live="polite"></h2><p id="room"></p><p id="error" role="alert"></p><div id="undoPrompt" hidden><p id="undoText" aria-live="polite"></p><div id="undoChoices"><button id="undoYes" data-i18n="同意">Accept</button> <button id="undoNo" data-i18n="不同意">Decline</button></div></div><section class="move-panel"><div class="move-heading"><h3 data-i18n="走棋记录">Move history</h3><fieldset><legend data-i18n="威胁显示">Show threats</legend><label><input type="checkbox" id="pink" checked> <span data-i18n="粉">Pink</span></label><label><input type="checkbox" id="blue" checked> <span data-i18n="蓝">Blue</span></label></fieldset></div><button id="live" hidden data-i18n="回到实战">Back to game</button><div class="move-scroll"><table><thead><tr><th scope="col" data-i18n="回合">Turn</th><th scope="col" data-i18n="粉方">Pink</th><th scope="col" data-i18n="蓝方">Blue</th></tr></thead><tbody id="moves"></tbody></table></div></section><div class="actions"><button id="undo" data-i18n="悔棋">Undo</button> <button id="restart" data-i18n="重新开始">Restart</button> <a class="home-link" href="/" data-i18n="返回首页">Home</a></div></aside></div></section>
+<section id="play" hidden><div class="arena"><div class="board-area"><div id="materialTop" class="material-row"></div><div id="board" aria-label="Chessboard" data-i18n-aria-label="国际象棋棋盘"></div><div id="materialBottom" class="material-row"></div></div><aside><p id="mode"></p><h2 id="status" aria-live="polite"></h2><div id="roomInfo" hidden><div class="room-code"><p id="room"></p><button id="copyInvite" type="button" aria-label="Copy invite link" data-i18n-aria-label="复制邀请链接"></button><span id="inviteStatus" role="status"></span></div><input id="inviteLink" type="url" readonly hidden aria-label="Invite link" data-i18n-aria-label="邀请链接"></div><p id="error" role="alert"></p><div id="undoPrompt" hidden><p id="undoText" aria-live="polite"></p><div id="undoChoices"><button id="undoYes" data-i18n="同意">Accept</button> <button id="undoNo" data-i18n="不同意">Decline</button></div></div><section class="move-panel"><div class="move-heading"><h3 data-i18n="走棋记录">Move history</h3><fieldset><legend data-i18n="威胁显示">Show threats</legend><label><input type="checkbox" id="pink" checked> <span data-i18n="粉">Pink</span></label><label><input type="checkbox" id="blue" checked> <span data-i18n="蓝">Blue</span></label></fieldset></div><button id="live" hidden data-i18n="回到实战">Back to game</button><div class="move-scroll"><table><thead><tr><th scope="col" data-i18n="回合">Turn</th><th scope="col" data-i18n="粉方">Pink</th><th scope="col" data-i18n="蓝方">Blue</th></tr></thead><tbody id="moves"></tbody></table></div></section><div class="actions"><button id="undo" data-i18n="悔棋">Undo</button> <button id="restart" data-i18n="重新开始">Restart</button> <a class="home-link" href="/" data-i18n="返回首页">Home</a></div></aside></div></section>
 <dialog id="result"><form method="dialog"><p data-i18n="本局结束">Game over</p><h2 id="resultTitle"></h2><p id="resultReason"></p><button data-i18n="查看棋局">View board</button></form></dialog>
 <dialog id="promotion"><form method="dialog"><h2 data-i18n="选择升变棋子">Choose a promotion piece</h2><button value="q" aria-label="queen" data-i18n-aria-label="后"></button> <button value="r" aria-label="rook" data-i18n-aria-label="车"></button> <button value="b" aria-label="bishop" data-i18n-aria-label="象"></button> <button value="n" aria-label="knight" data-i18n-aria-label="马"></button></form></dialog>
 </main><script type="module" src="/app.mjs"></script></body></html>
