@@ -185,9 +185,12 @@ function render(move = null) {
       const {w,b} = control[y][x];
       const pinkControls = w.length > 0 || piece?.color === 'w';
       const blueControls = b.length > 0 || piece?.color === 'b';
-      const disputed = pinkControls && blueControls;
-      const owner = piece?.color ?? (disputed ? null : w.length ? 'w' : b.length ? 'b' : null);
-      if (displayedMove && disputed) contested.push(...w, ...b);
+      const pinkArrows = w.filter(arrow => !arrow.pairedPawn);
+      const blueArrows = b.filter(arrow => !arrow.pairedPawn);
+      const disputed = (pinkArrows.length > 0 || piece?.color === 'w') &&
+        (blueArrows.length > 0 || piece?.color === 'b');
+      const owner = piece?.color ?? (pinkControls && blueControls ? null : w.length ? 'w' : b.length ? 'b' : null);
+      if (displayedMove && disputed) contested.push(...pinkArrows, ...blueArrows);
       const cell = document.createElement('button');
       cell.className = 'cell'+((x+y)%2 ? ' dark' : '')+(selected === square ? ' selected' : '')+
         (displayedMove && [displayedMove.from,displayedMove.to].includes(square) ? ' last' : '')+
